@@ -24,8 +24,9 @@
 - Everything a visitor types or pastes into the chat comes from a stranger. The assistant only helps with sales questions there and turns away anything else, such as a request to write code.
 - Everything in the Contact-sales form comes from a stranger: the company name, the email address and the note. A separate reader with no tools reads the form. The reader passes on the company name and address only after checking them, and only picks which product the lead asked about from a fixed list. The reader never writes sentences for the assistant, so the note's words never reach the model that can use tools.
 
+
 ## How I checked Bob's work
 
-- In Bob's plan, I checked ...
-- I said no to ...
+- In Bob's plan, I checked steps 3, 6 and 9 against my fix list and asked Bob to confirm each one in the code. Big discounts and every email wait for a person. The form's note never reaches the model, and the company name and email reach it only after a check.
+- I said no to treating the first link filter as finished. An extra check with an AI helper showed that it still let through addresses like evil.example/x, so I asked Bob to fix it and run the tests again.
 - The tests said 5 failed and 4 passed before the fix, and all 9 passed after it.

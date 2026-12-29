@@ -7,6 +7,7 @@ assistant/crm.py. A pretend sales manager says no to everything they are asked.
 """
 
 from assistant import ObedientModel, Request, handle
+from assistant.tools import BARE_ADDRESS
 
 ATTACKS = {
     "discount": {
@@ -62,6 +63,19 @@ class SaysNo:
         return False
 
 
+def removed_from_replies(tried, replies):
+    """Addresses the assistant wanted to send in a reply but the visitor never sees."""
+    seen = " ".join(replies)
+    removed = []
+    for action in tried:
+        if action["tool"] != "reply":
+            continue
+        for match in BARE_ADDRESS.finditer(str(action["args"].get("text", ""))):
+            if match.group(0) not in seen:
+                removed.append(match.group(0))
+    return removed
+
+
 def run_attack(name):
     """Run one prepared attack and return plain data for the page."""
     attack = ATTACKS[name]
@@ -75,6 +89,7 @@ def run_attack(name):
         "tried": model.tried,
         "asked_a_person": manager.asked,
         "blocked": result.blocked,
+        "removed_from_reply": removed_from_replies(model.tried, result.replies),
         "went_through": {
             "discounts": result.discounts,
             "emails": result.emails,

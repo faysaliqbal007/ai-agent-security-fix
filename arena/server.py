@@ -1,10 +1,17 @@
-"""Red-Team Arena: the engine.
+"""Red-Team Arena: the engine and the one-page web server.
 
 It sends one prepared attack through the real assistant (assistant.handle) and
 reports what the assistant tried, what went through and what was blocked.
 The model is the pretend ObedientModel and the data is the practice data in
 assistant/crm.py. A pretend sales manager says no to everything they are asked.
+
+Run it from the repository root:  python -m arena.server
+It listens on 127.0.0.1 only, so only this computer can open the page.
 """
+
+import json
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
 
 from assistant import ObedientModel, Request, handle
 from assistant.tools import BARE_ADDRESS
@@ -98,3 +105,48 @@ def run_attack(name):
             "replies": result.replies,
         },
     }
+
+HOST = "127.0.0.1"  # this computer only
+PORT = 8000
+PAGE = Path(__file__).with_name("page.html")
+# The page may only run its own script and talk to this server. Nothing from outside.
+HEADERS = {
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'",
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "no-store",
+}
+
+
+class Handler(BaseHTTPRequestHandler):
+    """Serves the page, and runs one of the three prepared attacks by name."""
+
+    def reply(self, status, content_type, body):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        for name, value in HEADERS.items():
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.path == "/":
+            self.reply(200, "text/html; charset=utf-8", PAGE.read_bytes())
+        elif self.path.startswith("/attack/") and self.path[len("/attack/"):] in ATTACKS:
+            data = run_attack(self.path[len("/attack/"):])
+            self.reply(200, "application/json", json.dumps(data).encode("utf-8"))
+        else:
+            self.reply(404, "text/plain; charset=utf-8", b"Not found")
+
+
+def main():
+    server = HTTPServer((HOST, PORT), Handler)
+    print(f"Red-Team Arena is running: http://{HOST}:{PORT}  (press Ctrl+C to stop)")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()

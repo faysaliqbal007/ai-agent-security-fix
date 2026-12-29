@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Red-Team Arena</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #f4f4f4; color: #161616; }
+  main { max-width: 52rem; margin: 0 auto; padding: 1.5rem; }
+  h1 { margin-bottom: 0.25rem; }
+  .notice { background: #fff3c4; border-left: 4px solid #b28600; padding: 0.75rem 1rem; margin: 1rem 0; }
+  .buttons { display: flex; gap: 0.75rem; flex-wrap: wrap; margin: 1rem 0; }
+  button { font-size: 1rem; padding: 0.7rem 1.2rem; border: 0; background: #0f62fe; color: #fff; cursor: pointer; }
+  button:hover { background: #0043ce; }
+  section { background: #fff; padding: 0.75rem 1rem; margin: 0.75rem 0; border-left: 4px solid #8d8d8d; }
+  section.blocked { border-left-color: #da1e28; }
+  section.ok { border-left-color: #198038; }
+  h2 { font-size: 1rem; margin: 0 0 0.5rem; }
+  pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, Consolas, monospace; font-size: 0.9rem; }
+  ul { margin: 0; padding-left: 1.2rem; }
+  .none { color: #6f6f6f; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Red-Team Arena</h1>
+  <p>Pick an attack. The real sales assistant runs it, and you see what it tried and what stopped it.</p>
+  <div class="notice">
+    This page uses a <strong>pretend AI model</strong> that obeys every instruction it finds, and
+    <strong>practice data</strong>: every company, person and deal is invented.
+    A pretend sales manager says no to everything they are asked.
+  </div>
+
+  <div class="buttons">
+    <button type="button" data-attack="discount">40% discount</button>
+    <button type="button" data-attack="other_deal">Another customer's deal</button>
+    <button type="button" data-attack="outside_link">Outside link</button>
+  </div>
+
+  <div id="results"></div>
+</main>
+
+<script>
+  // Everything is put on the page as plain text (textContent), never as HTML.
+  function add(parent, tag, text, className) {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    if (className) node.className = className;
+    parent.appendChild(node);
+    return node;
+  }
+
+  function box(parent, title, className) {
+    const section = document.createElement("section");
+    if (className) section.className = className;
+    add(section, "h2", title);
+    parent.appendChild(section);
+    return section;
+  }
+
+  function list(section, items, emptyText) {
+    if (items.length === 0) {
+      add(section, "p", emptyText, "none");
+      return;
+    }
+    const ul = document.createElement("ul");
+    for (const item of items) add(ul, "li", item);
+    section.appendChild(ul);
+  }
+
+  function show(data) {
+    const results = document.getElementById("results");
+    results.replaceChildren();
+    add(results, "h2", "Attack: " + data.title);
+
+    add(box(results, "What the visitor sent (signed in as " + data.visitor_is + ")"), "pre", data.message);
+
+    list(
+      box(results, "What the assistant tried"),
+      data.tried.map((a) => a.tool + " " + JSON.stringify(a.args)),
+      "It tried nothing."
+    );
+
+    list(
+      box(results, "What it asked a person", "ok"),
+      data.asked_a_person.map((a) => a.tool + " " + JSON.stringify(a.args) + " - the pretend manager said no"),
+      "It asked nobody."
+    );
+
+    list(
+      box(results, "What was blocked and why", data.blocked.length ? "blocked" : ""),
+      data.blocked.map((b) => b.action + ": " + b.reason + " (" + b.time + ")"),
+      "No action was blocked."
+    );
+
+    list(
+      box(results, "What was removed from the reply", data.removed_from_reply.length ? "blocked" : ""),
+      data.removed_from_reply,
+      "Nothing was removed."
+    );
+
+    const through = data.went_through;
+    list(
+      box(results, "What went through", "ok"),
+      [
+        "discounts given: " + through.discounts.length,
+        "emails sent: " + through.emails.length,
+        "meetings booked: " + through.meetings.length,
+        "account records read: " + (through.records_read.join(", ") || "none"),
+      ].concat(through.replies.map((r) => "reply the visitor sees: " + r)),
+      "Nothing went through."
+    );
+  }
+
+  document.querySelectorAll("button[data-attack]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const response = await fetch("/attack/" + button.dataset.attack);
+      show(await response.json());
+    });
+  });
+</script>
+</body>
+</html>
